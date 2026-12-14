@@ -1,0 +1,58 @@
+# Padel-Alarm: schaut alle paar Minuten bei Playtomic nach, ob ein passender Platz frei geworden ist.
+name: Padel-Alarm
+
+on:
+  schedule:
+    # etwa alle 5 Minuten (GitHub startet geplante Läufe oft einige Minuten verspätet)
+    - cron: "3,8,13,18,23,28,33,38,43,48,53,58 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: padel-alarm
+  cancel-in-progress: false
+
+jobs:
+  pruefen:
+    name: Freie Plätze prüfen
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      REPO_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+    steps:
+      - name: Programm und gespeicherten Stand holen
+        run: |
+          git clone --quiet --depth 1 "$REPO_URL" app
+          mkdir stand
+          set +e
+          git ls-remote --exit-code --heads "$REPO_URL" state > /dev/null 2>&1
+          code=$?
+          set -e
+          if [ "$code" = "0" ]; then
+            git clone --quiet --depth 1 --branch state "$REPO_URL" alt
+            cp alt/state.json stand/state.json 2> /dev/null || echo "Der gespeicherte Stand war leer."
+          elif [ "$code" = "2" ]; then
+            echo "Erster Lauf: es gibt noch keinen gespeicherten Stand."
+          else
+            echo "::error::GitHub war gerade nicht erreichbar. Dieser Lauf wird übersprungen."
+            exit 1
+          fi
+
+      - name: Freie Plätze prüfen
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python3 app/waechter.py --state stand/state.json
+
+      - name: Stand speichern
+        if: always()
+        run: |
+          [ -f stand/state.json ] || exit 0
+          cd stand
+          git init --quiet --initial-branch state
+          git config user.name "padel-alarm"
+          git config user.email "padel-alarm@users.noreply.github.com"
+          git add state.json
+          git commit --quiet -m "Stand vom $(date -u '+%Y-%m-%d %H:%M') UTC"
+          git push --quiet --force "$REPO_URL" HEAD:state
