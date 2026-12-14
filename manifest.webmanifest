@@ -1,0 +1,15 @@
+{
+  "name": "Padel-Alarm",
+  "short_name": "Padel-Alarm",
+  "description": "Meldet frei gewordene Plätze in deinen Playtomic-Clubs.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1648A8",
+  "theme_color": "#1648A8",
+  "icons": [
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
